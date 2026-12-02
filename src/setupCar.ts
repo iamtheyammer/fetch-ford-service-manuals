@@ -3,8 +3,11 @@
 //
 // Usage: yarn setup-car [--dir templates/curl] [--out templates]
 //
-// 2003 and newer: workshop.txt + cookies.txt (+ optional wiring.txt)
-// Before 2003:    index.txt    + cookies.txt + wiring.txt
+// Every car: workshop.txt + cookies.txt + wiring.txt
+// (wiring.txt is optional for 2003 and newer). The contents of workshop.txt
+// decide the era:
+//   2003 and newer: "Copy as cURL" of the TreeAndCover request
+//   Before 2003:    the Alphabetical Index link (or a cURL of it)
 
 import { readFile, writeFile, copyFile, mkdir } from "fs/promises";
 import { join } from "path";
@@ -17,27 +20,56 @@ function fail(msg: string): never {
   process.exit(1);
 }
 
-// index.txt may hold a plain link or a "Copy as cURL" export
-async function readIndexUrl(path: string): Promise<URL> {
+type WorkshopFile =
+  | { era: "2003+"; curl: ParsedCurl; environment: string }
+  | { era: "pre-2003"; indexUrl: URL; curl?: ParsedCurl };
+
+// workshop.txt holds either the TreeAndCover cURL (2003 and newer) or the
+// Alphabetical Index link (before 2003). Work out which from its contents.
+async function readWorkshopFile(path: string): Promise<WorkshopFile> {
   const text = (await readFile(path, { encoding: "utf-8" })).trim();
+
+  let curl: ParsedCurl | undefined;
   let url: URL;
   try {
-    url = text.startsWith("curl")
-      ? (await parseCurlFile(path)).url
-      : new URL(text.split(/\s+/)[0]);
+    if (text.startsWith("curl")) {
+      curl = await parseCurlFile(path);
+      url = curl.url;
+    } else {
+      url = new URL(text.split(/\s+/)[0]);
+    }
   } catch {
     fail(
-      `${path} should contain the "Alphabetical Index" link, but it has:\n  ${text.slice(0, 120)}`
+      `Couldn't read ${path}. It should contain either:\n` +
+        `  - 2003 and newer: a "Copy as cURL" of the TreeAndCover request\n` +
+        `  - before 2003: the Alphabetical Index link\n` +
+        `but it starts with:\n  ${text.slice(0, 120)}`
     );
   }
-  if (!/\/pubs\/content\/~W[^/]+\//i.test(url.pathname)) {
-    fail(
-      `${path} doesn't look like the Alphabetical Index link. It should look like\n` +
-        `  https://www.fordservicecontent.com/pubs/content/~WSXX/~MUS~LEN/.../XXXALPHAINDEX.HTM\n` +
-        `but it is:\n  ${url.href}`
-    );
+
+  const treeAndCover = url.pathname.match(
+    /\/publication\/([^/]+)\/TreeAndCover\/workshop\//i
+  );
+  if (treeAndCover) {
+    if (!curl) {
+      fail(
+        `${path} has the TreeAndCover URL, but it needs the whole request:\n` +
+          `right-click the request → Copy → Copy as cURL (not Copy URL).`
+      );
+    }
+    return { era: "2003+", curl, environment: treeAndCover[1] };
   }
-  return url;
+
+  if (/\/pubs\/content\/~W[^/]+\//i.test(url.pathname)) {
+    return { era: "pre-2003", indexUrl: url, curl };
+  }
+
+  fail(
+    `${path} isn't a workshop request this script recognizes. Its URL is:\n  ${url.href.split("?")[0]}\n` +
+      `Expected either:\n` +
+      `  - 2003 and newer: .../publication/prod_.../TreeAndCover/workshop/... (Copy as cURL)\n` +
+      `  - before 2003: .../pubs/content/~WSXX/.../XXXALPHAINDEX.HTM (the Alphabetical Index link)`
+  );
 }
 
 async function run() {
@@ -47,37 +79,23 @@ async function run() {
   ]);
 
   const workshopPath = join(args.dir, "workshop.txt");
-  const indexPath = join(args.dir, "index.txt");
   const cookiesPath = join(args.dir, "cookies.txt");
   const wiringPath = join(args.dir, "wiring.txt");
 
-  const hasWorkshop = await fileExists(workshopPath);
-  const hasIndex = await fileExists(indexPath);
+  for (const p of [workshopPath, cookiesPath]) {
+    if (!(await fileExists(p))) {
+      fail(`Missing ${p}. See docs/NEW_CAR_SETUP.md for what goes in it.`);
+    }
+  }
   const hasWiring = await fileExists(wiringPath);
 
-  if (hasWorkshop && hasIndex) {
-    fail(
-      `Found both workshop.txt (2003 and newer) and index.txt (before 2003) in ${args.dir}.\n` +
-        `Remove the one that isn't for this car.`
-    );
-  }
-  if (!hasWorkshop && !hasIndex) {
-    fail(
-      `Missing ${workshopPath} (2003 and newer) or ${indexPath} (before 2003).\n` +
-        `See docs/NEW_CAR_SETUP.md for what goes in them.`
-    );
-  }
-  if (!(await fileExists(cookiesPath))) {
-    fail(
-      `Missing ${cookiesPath}. See docs/NEW_CAR_SETUP.md for which request to copy into it.`
-    );
-  }
-  if (hasIndex && !hasWiring) {
+  const workshopFile = await readWorkshopFile(workshopPath);
+  const pre2003 = workshopFile.era === "pre-2003";
+  if (pre2003 && !hasWiring) {
     fail(
       `Missing ${wiringPath}. It's required for cars made before 2003. See docs/NEW_CAR_SETUP.md.`
     );
   }
-  const pre2003 = hasIndex;
 
   const template = JSON.parse(
     await readFile(join("templates", "params.json.template"), {
@@ -107,20 +125,10 @@ async function run() {
   const ckVehicleId = ckq.get("vehicleId");
 
   // ---- Workshop: TreeAndCover request (2003+) or index link (pre-2003) ----
-  let ws: ParsedCurl | undefined;
-  if (!pre2003) {
-    ws = await parseCurlFile(workshopPath);
-    const wsMatch = ws.url.pathname.match(
-      /\/publication\/([^/]+)\/TreeAndCover\/workshop\//i
-    );
-    if (!wsMatch) {
-      fail(
-        `${workshopPath} is not the TreeAndCover request. Its URL is:\n  ${ws.url.pathname}\n` +
-          `Expected something containing /publication/<environment>/TreeAndCover/workshop/\n` +
-          `(If this car is from before 2003, use index.txt instead; see docs/NEW_CAR_SETUP.md.)`
-      );
-    }
-    wiring.environment = wsMatch[1];
+  const ws = workshopFile.curl;
+  if (workshopFile.era === "2003+") {
+    const ws = workshopFile.curl;
+    wiring.environment = workshopFile.environment;
 
     // Copy every template field that the browser sent
     for (const key of Object.keys(workshop)) {
@@ -131,7 +139,7 @@ async function run() {
     }
     wiring.languageCode = workshop.languageOdysseyCode || wiring.languageCode;
   } else {
-    const indexUrl = await readIndexUrl(indexPath);
+    const indexUrl = workshopFile.indexUrl;
     pre_2003.alphabeticalIndexURL = indexUrl.href;
 
     // /pubs/content/~WSSJ/... -> workshop book SSJ

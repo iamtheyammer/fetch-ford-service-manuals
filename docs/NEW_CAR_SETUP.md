@@ -4,16 +4,17 @@ This is the quick way to set up `params.json` and `cookieString.txt`, for
 any model year. You copy a few requests out of your browser, then
 `yarn setup-car` fills both files in for you.
 
-Every car needs three files. The only difference between eras is the first
-one, the workshop file:
+Every car, of any year, needs the same three files: `workshop.txt`,
+`cookies.txt` and `wiring.txt`. The only difference between eras is what
+goes into `workshop.txt`:
 
 | | 2003 and newer | Before 2003 |
 |---|---|---|
-| Workshop | `workshop.txt`: the TreeAndCover request | `index.txt`: the Alphabetical Index link |
-| Login cookies | `cookies.txt` | `cookies.txt` |
-| Wiring | `wiring.txt` | `wiring.txt` |
+| `workshop.txt` | "Copy as cURL" of the TreeAndCover request | The Alphabetical Index link |
+| `cookies.txt` | "Copy as cURL" of a Wiring request | Same |
+| `wiring.txt` | "Copy as cURL" of a Wiring request | Same |
 
-The script tells the eras apart by which workshop file is present.
+The script works out the era from what's in `workshop.txt`.
 
 ## What changes from car to car
 
@@ -40,18 +41,9 @@ download.
 
 ### 2. Copy the requests
 
-**Every car needs three files** in `templates/curl/`. Only the first one
-depends on the model year:
-
-| File | 2003 and newer | Before 2003 |
-|---|---|---|
-| 1. Workshop file | `workshop.txt` | `index.txt` |
-| 2. `cookies.txt` | required | required |
-| 3. `wiring.txt` | required* | required |
-
-\* For 2003 and newer, the script can run without `wiring.txt` and assume
-the modern wiring format. Grabbing it takes seconds and guarantees the
-wiring settings are right, so get it anyway.
+You'll save **three files** in `templates/curl/`: `workshop.txt`,
+`cookies.txt` and `wiring.txt`. Only what goes into `workshop.txt` depends
+on the car's year.
 
 Create `templates/curl/` if it doesn't exist. Git ignores it, so the cookies
 inside won't be committed. If it still has files from another car, delete
@@ -65,22 +57,22 @@ each request.
 Do the steps in this order: opening the workshop manual first is what gives
 your browser the content cookies the downloader needs.
 
-#### File 1: the workshop file (pick the one for your car's year)
+#### File 1: `templates/curl/workshop.txt` (contents depend on the year)
 
-**2003 and newer → `templates/curl/workshop.txt`**
+**2003 and newer: the TreeAndCover request**
 
 - Click the **Workshop** tab in PTS.
 - Filter for `TreeAndCover`.
 - Copy as cURL the **POST** to
   `fordservicecontent.com/.../publication/prod_.../TreeAndCover/workshop/...`
 
-**Before 2003 → `templates/curl/index.txt`**
+**Before 2003: the Alphabetical Index link**
 
 - Click the **Workshop** tab in PTS, then click the manual. If several are
   offered (e.g. Workshop and Body/Collision), see
   [Older cars with several manuals](#older-cars-with-several-manuals).
 - In the sidebar, right-click **Alphabetical Index** → **Copy link address**.
-- Paste just the link. It looks like
+- Paste just the link into `workshop.txt`. It looks like
   `https://www.fordservicecontent.com/pubs/content/~WSSJ/~MUS~LEN/67/SSJALPHAINDEX.HTM`
 
 #### File 2: `templates/curl/cookies.txt` (all cars)
@@ -98,8 +90,12 @@ This one holds your PTS login cookies. Without it, nothing downloads.
 - Copy as cURL the request to
   `www.fordservicecontent.com/.../wiring/TableofContent?...`
 
-When you're done, `templates/curl/` should hold exactly three files:
-`workshop.txt` *or* `index.txt`, plus `cookies.txt` and `wiring.txt`.
+(For 2003 and newer, the script can run without `wiring.txt` and assume the
+modern wiring format. Grabbing it takes seconds and guarantees the wiring
+settings are right, so get it anyway.)
+
+When you're done, `templates/curl/` should hold exactly these three files:
+`workshop.txt`, `cookies.txt` and `wiring.txt`.
 
 ### 3. Run the setup script
 
@@ -168,8 +164,8 @@ Workshop Manual and a Body/Collision Repair Manual. Each has its own
 Alphabetical Index. Download them one at a time:
 
 1. Set up and download the first manual as above.
-2. Replace `templates/curl/index.txt` with the second manual's Alphabetical
-   Index link, run `yarn setup-car` again, and download into a **different**
+2. Replace the link in `templates/curl/workshop.txt` with the second
+   manual's Alphabetical Index link, run `yarn setup-car` again, and download into a **different**
    folder with `--noWiring`, since the wiring is the same.
 
 ## Keeping several cars set up
@@ -220,7 +216,8 @@ For reference, `src/setupCar.ts` does what the README's manual steps do:
   data and its `bookTitle` / `WiringBookTitle` query parameters.
   `wiring.environment` comes from the TreeAndCover URL
   (`/publication/<environment>/TreeAndCover/...`).
-- **Before 2003:** `pre_2003.alphabeticalIndexURL` is the index link, and
+- **Before 2003:** `pre_2003.alphabeticalIndexURL` is the index link from
+  `workshop.txt`, and
   the workshop book code comes from it (`~WSSJ` → `SSJ`). The model year,
   vehicle ID and wiring book come from the `cookies.txt` URL
   (`booktitle=1995 Bronco&book=ESJ&vehicleId=467`).

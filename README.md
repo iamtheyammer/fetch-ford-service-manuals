@@ -79,7 +79,7 @@ This script requires some data about your car that's not available in the PTS GU
 
 ### **2002 or older:** Get data for your car
 
-> **Shortcut:** `yarn setup-car` also handles cars made before 2003: save the Alphabetical Index link plus the same two Wiring requests with "Copy as cURL", and it generates `params.json` and `cookieString.txt` for you. See [docs/NEW_CAR_SETUP.md](docs/NEW_CAR_SETUP.md).
+> **Shortcut:** `yarn setup-car` also handles cars made before 2003: save the same three files as newer cars, with the Alphabetical Index link in place of the TreeAndCover request, and it generates `params.json` and `cookieString.txt` for you. See [docs/NEW_CAR_SETUP.md](docs/NEW_CAR_SETUP.md).
 
 **If your vehicle was made IN 2003 or LATER, use [these](#2003-or-newer-get-data-for-your-car) instructions.**
 
