@@ -215,7 +215,7 @@ async function run({
       await pre2003Workshop(
         config,
         outputPath,
-        rawCookieString,
+        processedCookieString,
         browserPage,
         restArgs,
       );

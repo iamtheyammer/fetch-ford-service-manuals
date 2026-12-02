@@ -51,6 +51,8 @@ function processPre2003AlphabeticalIndex(data: string): {
   }
 
   const documentList: Pre2003AlphabeticalIndex = [];
+  // title -> href of the document saved under that title
+  const titleHrefs = new Map<string, string>();
 
   let parentElement = hrList[0].nextElementSibling as HTMLDivElement;
 
@@ -84,6 +86,23 @@ function processPre2003AlphabeticalIndex(data: string): {
       if (sanitizedTitle.length > 200) {
         sanitizedTitle = sanitizedTitle.substring(0, 200) + " (truncated)";
       }
+
+      // Different documents can share a title (e.g. several
+      // "Brakes, Rear Drum (SPECIFICATIONS)" pages). Without this, only the
+      // first would be saved and the rest skipped as "already exists".
+      const seenHref = titleHrefs.get(sanitizedTitle);
+      if (seenHref === aChild.href) {
+        // same document listed twice
+        aChild.href = sanitizedTitle + ".pdf";
+        continue;
+      }
+      if (seenHref !== undefined) {
+        const docId = aChild.href
+          .slice(aChild.href.lastIndexOf("/") + 1)
+          .replace(/\.html?$/i, "");
+        sanitizedTitle = `${sanitizedTitle} (${sanitizeName(docId)})`;
+      }
+      titleHrefs.set(sanitizedTitle, aChild.href);
 
       documentList.push({
         href: aChild.href,

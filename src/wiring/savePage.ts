@@ -8,7 +8,7 @@ import {
 import fetchSvg from "./fetchSvg";
 import { join, resolve } from "path";
 import { writeFile } from "fs/promises";
-import { sanitizeName } from "../utils";
+import saveStream, { sanitizeName } from "../utils";
 import fetchBasicPage from "./fetchBasicPage";
 
 export interface WiringFetchPageParams extends WiringFetchParams {
@@ -24,8 +24,20 @@ export default async function savePage(
   browserPage: Page,
   folderPath: string
 ): Promise<void> {
+  // "BasicPage" sections (older vehicles) are a single ready-made PDF,
+  // named in the table of contents entry (e.g. "ESJ010.PDF")
+  if (doc.Type === "BasicPage") {
+    if (!doc.Filename) {
+      console.error(`No PDF filename for wiring section ${doc.Title}, skipping...`);
+      return;
+    }
+    console.log(`Saving ${doc.Title} (${doc.Filename})...`);
+    const pdf = await fetchBasicPage(doc.Filename, params.book);
+    await saveStream(pdf, join(folderPath, `${sanitizeName(doc.Title)}.pdf`));
+    return;
+  }
+
   // Need pageList per docNumber
-  // Page lists for "Page" type documents is returned as ["001, "002", "003", etc]
 
   const pageList = await fetchPageList({
     ...params,
@@ -54,10 +66,9 @@ export default async function savePage(
     );
 
     if (typeof subPage !== "string") {
-      // page is a BasicPagePageListItem, download PDF
-      const pdfPath = join(folderPath, `${subPage.Text}.pdf`);
-
-      await fetchBasicPage(pdfPath, params.book);
+      console.error(
+        `Unexpected page list entry for ${doc.Title}: ${JSON.stringify(subPage)}`
+      );
       continue;
     }
 
