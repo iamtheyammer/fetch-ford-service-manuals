@@ -1,27 +1,32 @@
-# Setting up a new car (2003 and newer)
+# Setting up a car
 
-This is the quick way to set up `params.json` and `cookieString.txt`. You
-copy two or three requests out of your browser, then a script fills both
-files in for you.
+This is the quick way to set up `params.json` and `cookieString.txt`, for
+any model year. You copy a few requests out of your browser, then
+`yarn setup-car` fills both files in for you.
 
-For pre-2003 vehicles, follow the main README instead. Their manuals use a
-different system.
+The only difference between eras is the workshop manual step:
+
+| | 2003 and newer | Before 2003 |
+|---|---|---|
+| Workshop | `workshop.txt`: the TreeAndCover request | `index.txt`: the Alphabetical Index link |
+| Cookies | `cookies.txt` | `cookies.txt` |
+| Wiring | `wiring.txt` (optional) | `wiring.txt` (**required**) |
+
+The script tells the eras apart by which workshop file is present.
 
 ## What changes from car to car
 
-Everything specific to a car comes from PTS:
-
-| What | Where it ends up | Changes per car? |
+| What | Where it ends up | Changes? |
 |---|---|---|
-| Vehicle ID, year, book codes, book titles, book type | `params.json` → `workshop` | **Yes** |
-| Content environment (e.g. `prod_1_3_1212026`) | `params.json` → `wiring.environment` | Sometimes; Ford rotates it every so often |
-| Wiring book type (`svg` / `basic`) | `params.json` → `wiring.bookType` | Sometimes (older cars) |
-| `CONTENT_AUTH` cookie | `cookieString.txt` | **Yes**: it only grants access to one book (e.g. `~WSAG`) |
-| Login cookies | `cookieString.txt` | Expire after a day or so |
+| Vehicle ID, year, book codes and titles | `params.json` → `workshop` | Per car |
+| Alphabetical Index link (before 2003) | `params.json` → `pre_2003` | Per car |
+| Wiring book type (`svg` / `basic`) | `params.json` → `wiring.bookType` | Per car (older cars are `basic`) |
+| Content environment (e.g. `prod_1_3_1212026`) | `params.json` → `wiring.environment` | Every so often; Ford rotates it |
+| Cookies | `cookieString.txt` | Expire after about a day |
 
-**Re-capture everything for each new car.** Don't reuse the old car's cookie
-file: the `CONTENT_AUTH` cookie is tied to that car's book, and you'll get
-`403` errors.
+Copy fresh requests each time you set up a car. Besides picking up the new
+car's details, that gives you cookies that won't expire partway through the
+download.
 
 ## Steps
 
@@ -29,39 +34,55 @@ file: the `CONTENT_AUTH` cookie is tied to that car's book, and you'll get
 
 1. Open PTS from your [subscriptions page](https://www.motorcraftservice.com/MySubscriptions).
 2. Choose **By Year & Model**, pick the car, and press **GO**.
+   - If *By Year & Model* isn't available in your country, use *By VIN*.
 3. Open DevTools (`F12`) and go to the **Network** tab.
 
 ### 2. Copy the requests
 
-You'll save each request as a text file in `templates/curl/`. Create that
-folder if it doesn't exist. Git ignores it, so the cookies inside won't be
-committed.
+Save each request as a text file in `templates/curl/`. Create the folder if
+it doesn't exist. Git ignores it, so the cookies inside won't be committed.
+If the folder still has files from another car, delete them first.
 
 To copy a request: **right-click it in the Network list → Copy → Copy as
 cURL**. Either the `(bash)` or `(cmd)` version works. Paste it into the
-file and save.
+file and save. Use the filter box at the top of the Network tab to find
+each request.
 
-Use the filter box at the top of the Network tab to find each one.
+**a. Workshop: pick the one for your car's year**
 
-**a. `templates/curl/workshop.txt`** (required)
+*2003 and newer: `templates/curl/workshop.txt`*
 
 - Click the **Workshop** tab in PTS.
 - Filter for `TreeAndCover`.
-- Copy the **POST** to
+- Copy as cURL the **POST** to
   `fordservicecontent.com/.../publication/prod_.../TreeAndCover/workshop/...`
 
-**b. `templates/curl/cookies.txt`** (required)
+*Before 2003: `templates/curl/index.txt`*
+
+- Click the **Workshop** tab in PTS, then click the manual. If several are
+  offered (e.g. Workshop and Body/Collision), see
+  [Older cars with several manuals](#older-cars-with-several-manuals).
+- In the sidebar, right-click **Alphabetical Index** → **Copy link address**.
+- Paste just the link. It looks like
+  `https://www.fordservicecontent.com/pubs/content/~WSSJ/~MUS~LEN/67/SSJALPHAINDEX.HTM`
+
+**b. `templates/curl/cookies.txt`** (always required)
 
 - Click the **Wiring** tab in PTS. If it asks, select the wiring manual.
 - Filter for `TableOfContents` (**plural**, with an **s**).
-- Copy the request to `www.fordtechservice.dealerconnection.com/wiring/TableOfContents?...`
+- Copy as cURL the request to
+  `www.fordtechservice.dealerconnection.com/wiring/TableOfContents?...`
 
-**c. `templates/curl/wiring.txt`** (optional, recommended)
+**c. `templates/curl/wiring.txt`** (required before 2003; optional but
+recommended otherwise)
 
 - Still on the Wiring tab, filter for `TableofContent` (**singular**, no s).
-- Copy the request to `www.fordservicecontent.com/.../wiring/TableofContent?...`
-- If you skip this, the script assumes `bookType: svg`. That's right for
-  most cars from about 2005 on.
+- Copy as cURL the request to
+  `www.fordservicecontent.com/.../wiring/TableofContent?...`
+- For newer cars, if you skip this, the script assumes `bookType: svg`.
+
+Do the Workshop step before the Wiring steps: opening the workshop manual
+is what gives your browser the content cookies the downloader needs.
 
 ### 3. Run the setup script
 
@@ -73,15 +94,18 @@ It writes `templates/params.json` and `templates/cookieString.txt`. The
 previous versions are kept as `.bak` files. Then it prints a summary like:
 
 ```
-  Vehicle:        2010 Town Car (vehicleId 107)
-  Workshop book:  SAG (gsi)
-  Wiring book:    EAG "2010 Town Car"
+  Era:            before 2003 (alphabetical index)
+  Vehicle:        1995 Bronco (1995, vehicleId 467)
+  Workshop book:  SSJ
+  Index:          https://www.fordservicecontent.com/pubs/content/~WSSJ/...
+  Wiring book:    ESJ "1995 Bronco"
   Environment:    prod_1_3_1212026
-  Content access: ~WSAG, expires 2026-12-02 15:17
+  Wiring:         bookType=basic, languageCode=ENUSA
+  Cookies:        18 total, content access expires 2026-12-02 15:17
 ```
 
-Check that the vehicle is the one you expect. Note the **expires** time: the
-download must finish before then, or you'll need fresh cookies.
+Check that the vehicle is the one you expect. Note the **expires** time:
+the download must finish before then, or you'll need fresh cookies.
 
 ### 4. Download
 
@@ -94,6 +118,16 @@ yarn start -c templates/params.json -s templates/cookieString.txt -o ~/projects/
 The workshop manual comes first, then the wiring diagrams. A full car takes
 anywhere from 15 minutes to over an hour.
 
+What you get:
+
+- **2003 and newer:** workshop PDFs in folders matching the manual's table
+  of contents. Wiring diagrams, connector views and location charts are in
+  `Wiring/`.
+- **Before 2003:** one PDF per workshop document, plus
+  `AAA_Table_Of_Contents.html`, an index whose links open the downloaded
+  PDFs. Wiring is in `Wiring/`, one PDF per section; older wiring manuals
+  have no separate connector views.
+
 Useful flags:
 
 - `--noWorkshop`: wiring only. Use it to resume if the wiring step failed.
@@ -101,10 +135,25 @@ Useful flags:
 - `--ignoreSaveErrors`: skip pages that fail instead of stopping.
 - `--saveHTML`: also keep the raw `.html` of each workshop page.
 
+For cars before 2003, re-running into the same folder skips workshop
+documents that were already saved, so an interrupted download can be
+resumed.
+
 ### 5. Clean up
 
 Delete the files in `templates/curl/` when you're done. They contain your
 login session.
+
+## Older cars with several manuals
+
+Some older cars offer more than one manual on the Workshop tab, such as a
+Workshop Manual and a Body/Collision Repair Manual. Each has its own
+Alphabetical Index. Download them one at a time:
+
+1. Set up and download the first manual as above.
+2. Replace `templates/curl/index.txt` with the second manual's Alphabetical
+   Index link, run `yarn setup-car` again, and download into a **different**
+   folder with `--noWiring`, since the wiring is the same.
 
 ## Keeping several cars set up
 
@@ -121,24 +170,24 @@ setup with fresh cURL files whenever you come back to a car.
 
 ## Troubleshooting
 
-**`403` on "Downloading and processing table of contents"**
-The cookies are expired or belong to a different car. Re-copy
-`workshop.txt` and `cookies.txt` and run `yarn setup-car` again. The script
-warns you if `CONTENT_AUTH` doesn't match the car's book.
+**`403` on "Downloading and processing table of contents" or the
+alphabetical index**
+The cookies have expired, or the content cookies are missing. Re-copy the
+requests, doing the Workshop step first, and run `yarn setup-car` again.
 
 **`Attempting to log into PTS...` fails**
 The login cookies in `cookies.txt` have expired. Log into PTS again and
 re-copy them.
 
 **Script warns that some fields are still at template defaults**
-The browser didn't send those values in the request you copied. Most often
+The browser didn't send those values in the requests you copied. Most often
 this is `WiringBookTitle` or `WiringBookCode`. Open
 `templates/params.json` and fill them in by hand. The **Wiring** tab
-requests in DevTools show `book` (→ `WiringBookCode`) and `booktitle`
-(→ `WiringBookTitle`) in their URLs.
+requests in DevTools show `book` (→ `WiringBookCode`), `booktitle`
+(→ `WiringBookTitle`) and `vehicleId` in their URLs.
 
 **`404` during the wiring download**
-Ford may have changed the wiring page format again; see
+Ford may have changed the wiring format again; see
 `src/wiring/savePage.ts`. To retry just the wiring, run with
 `--noWorkshop` into the same output folder.
 
@@ -150,13 +199,18 @@ and the new environment is picked up automatically.
 
 For reference, `src/setupCar.ts` does what the README's manual steps do:
 
-- `workshop` values: copied from the TreeAndCover form data and its
-  `bookTitle` / `WiringBookTitle` query parameters. Fields the browser
-  doesn't send, like `Vid` and `byvin`, keep the template defaults.
-- `wiring.environment`: taken from the TreeAndCover URL
-  (`/publication/<environment>/TreeAndCover/...`), or from `wiring.txt` if
-  you provided it.
-- `cookieString.txt`: the `fordtechservice` cookies from `cookies.txt`, plus
-  `CONTENT_AUTH` and `CONTENT_PERMISSIONS` from the TreeAndCover request.
-  The downloader needs both sets: the first for logging in, the second for
-  fetching the manual content.
+- **2003 and newer:** `workshop` values are copied from the TreeAndCover form
+  data and its `bookTitle` / `WiringBookTitle` query parameters.
+  `wiring.environment` comes from the TreeAndCover URL
+  (`/publication/<environment>/TreeAndCover/...`).
+- **Before 2003:** `pre_2003.alphabeticalIndexURL` is the index link, and
+  the workshop book code comes from it (`~WSSJ` → `SSJ`). The model year,
+  vehicle ID and wiring book come from the `cookies.txt` URL
+  (`booktitle=1995 Bronco&book=ESJ&vehicleId=467`).
+- **Both:** `wiring.txt` supplies `environment`, `bookType` and
+  `languageCode`. Fields no request contains, like `Vid` and `byvin`, keep
+  the template defaults.
+- `cookieString.txt` combines the `fordtechservice` cookies from
+  `cookies.txt` with `CONTENT_AUTH` and `CONTENT_PERMISSIONS` from the
+  `fordservicecontent.com` requests. The downloader needs both sets: the
+  first for logging in, the second for fetching manual content.

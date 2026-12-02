@@ -1,5 +1,5 @@
 params.json
 cookieString.txt
-curl/
+curl*/
 *.curl.txt
 *.bak
