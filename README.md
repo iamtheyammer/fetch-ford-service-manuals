@@ -60,7 +60,7 @@ These instructions are intended for Chrome or Chrome-based browsers.
 
 ### **2003 or newer:** Get data for your car
 
-> **Shortcut:** instead of copying values by hand, you can export a few requests with "Copy as cURL" and run `yarn setup-car` to generate `params.json` and `cookieString.txt` automatically. See [docs/NEW_CAR_SETUP.md](docs/NEW_CAR_SETUP.md).
+> **Shortcut:** instead of copying values by hand, save three requests with "Copy as cURL" (the Workshop TreeAndCover request plus two Wiring requests) and run `yarn setup-car` to generate `params.json` and `cookieString.txt` automatically. See [docs/NEW_CAR_SETUP.md](docs/NEW_CAR_SETUP.md).
 
 **If your vehicle was made BEFORE 2003, use [these](#2002-or-older-get-data-for-your-car) instructions.**
 
@@ -79,7 +79,7 @@ This script requires some data about your car that's not available in the PTS GU
 
 ### **2002 or older:** Get data for your car
 
-> **Shortcut:** `yarn setup-car` also handles cars made before 2003: save the Alphabetical Index link plus two "Copy as cURL" exports, and it generates `params.json` and `cookieString.txt` for you. See [docs/NEW_CAR_SETUP.md](docs/NEW_CAR_SETUP.md).
+> **Shortcut:** `yarn setup-car` also handles cars made before 2003: save the Alphabetical Index link plus the same two Wiring requests with "Copy as cURL", and it generates `params.json` and `cookieString.txt` for you. See [docs/NEW_CAR_SETUP.md](docs/NEW_CAR_SETUP.md).
 
 **If your vehicle was made IN 2003 or LATER, use [these](#2003-or-newer-get-data-for-your-car) instructions.**
 

@@ -4,13 +4,14 @@ This is the quick way to set up `params.json` and `cookieString.txt`, for
 any model year. You copy a few requests out of your browser, then
 `yarn setup-car` fills both files in for you.
 
-The only difference between eras is the workshop manual step:
+Every car needs three files. The only difference between eras is the first
+one, the workshop file:
 
 | | 2003 and newer | Before 2003 |
 |---|---|---|
 | Workshop | `workshop.txt`: the TreeAndCover request | `index.txt`: the Alphabetical Index link |
-| Cookies | `cookies.txt` | `cookies.txt` |
-| Wiring | `wiring.txt` (optional) | `wiring.txt` (**required**) |
+| Login cookies | `cookies.txt` | `cookies.txt` |
+| Wiring | `wiring.txt` | `wiring.txt` |
 
 The script tells the eras apart by which workshop file is present.
 
@@ -39,25 +40,41 @@ download.
 
 ### 2. Copy the requests
 
-Save each request as a text file in `templates/curl/`. Create the folder if
-it doesn't exist. Git ignores it, so the cookies inside won't be committed.
-If the folder still has files from another car, delete them first.
+**Every car needs three files** in `templates/curl/`. Only the first one
+depends on the model year:
 
-To copy a request: **right-click it in the Network list → Copy → Copy as
-cURL**. Either the `(bash)` or `(cmd)` version works. Paste it into the
-file and save. Use the filter box at the top of the Network tab to find
+| File | 2003 and newer | Before 2003 |
+|---|---|---|
+| 1. Workshop file | `workshop.txt` | `index.txt` |
+| 2. `cookies.txt` | required | required |
+| 3. `wiring.txt` | required* | required |
+
+\* For 2003 and newer, the script can run without `wiring.txt` and assume
+the modern wiring format. Grabbing it takes seconds and guarantees the
+wiring settings are right, so get it anyway.
+
+Create `templates/curl/` if it doesn't exist. Git ignores it, so the cookies
+inside won't be committed. If it still has files from another car, delete
+them first.
+
+For the cURL files: **right-click the request in the Network list → Copy →
+Copy as cURL**. Either the `(bash)` or `(cmd)` version works. Paste it into
+the file and save. Use the filter box at the top of the Network tab to find
 each request.
 
-**a. Workshop: pick the one for your car's year**
+Do the steps in this order: opening the workshop manual first is what gives
+your browser the content cookies the downloader needs.
 
-*2003 and newer: `templates/curl/workshop.txt`*
+#### File 1: the workshop file (pick the one for your car's year)
+
+**2003 and newer → `templates/curl/workshop.txt`**
 
 - Click the **Workshop** tab in PTS.
 - Filter for `TreeAndCover`.
 - Copy as cURL the **POST** to
   `fordservicecontent.com/.../publication/prod_.../TreeAndCover/workshop/...`
 
-*Before 2003: `templates/curl/index.txt`*
+**Before 2003 → `templates/curl/index.txt`**
 
 - Click the **Workshop** tab in PTS, then click the manual. If several are
   offered (e.g. Workshop and Body/Collision), see
@@ -66,23 +83,23 @@ each request.
 - Paste just the link. It looks like
   `https://www.fordservicecontent.com/pubs/content/~WSSJ/~MUS~LEN/67/SSJALPHAINDEX.HTM`
 
-**b. `templates/curl/cookies.txt`** (always required)
+#### File 2: `templates/curl/cookies.txt` (all cars)
 
 - Click the **Wiring** tab in PTS. If it asks, select the wiring manual.
 - Filter for `TableOfContents` (**plural**, with an **s**).
 - Copy as cURL the request to
   `www.fordtechservice.dealerconnection.com/wiring/TableOfContents?...`
 
-**c. `templates/curl/wiring.txt`** (required before 2003; optional but
-recommended otherwise)
+This one holds your PTS login cookies. Without it, nothing downloads.
+
+#### File 3: `templates/curl/wiring.txt` (all cars)
 
 - Still on the Wiring tab, filter for `TableofContent` (**singular**, no s).
 - Copy as cURL the request to
   `www.fordservicecontent.com/.../wiring/TableofContent?...`
-- For newer cars, if you skip this, the script assumes `bookType: svg`.
 
-Do the Workshop step before the Wiring steps: opening the workshop manual
-is what gives your browser the content cookies the downloader needs.
+When you're done, `templates/curl/` should hold exactly three files:
+`workshop.txt` *or* `index.txt`, plus `cookies.txt` and `wiring.txt`.
 
 ### 3. Run the setup script
 
