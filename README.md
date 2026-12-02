@@ -60,6 +60,8 @@ These instructions are intended for Chrome or Chrome-based browsers.
 
 ### **2003 or newer:** Get data for your car
 
+> **Shortcut:** instead of copying values by hand, you can export a few requests with "Copy as cURL" and run `yarn setup-car` to generate `params.json` and `cookieString.txt` automatically. See [docs/NEW_CAR_SETUP.md](docs/NEW_CAR_SETUP.md).
+
 **If your vehicle was made BEFORE 2003, use [these](#2002-or-older-get-data-for-your-car) instructions.**
 
 This script requires some data about your car that's not available in the PTS GUI in order to fetch the correct manual. 
