@@ -1,6 +1,6 @@
 import { Page } from "playwright";
 import { JSDOM } from "jsdom";
-import fetchPageList from "./fetchPageList";
+import fetchPageList, { BasicPagePageListItem } from "./fetchPageList";
 import {
   WiringFetchParams,
   WiringTableOfContentsEntry,
@@ -39,8 +39,19 @@ export default async function savePage(
     JSON.stringify(pageList, null, 2)
   );
 
-  for (const subPage of pageList) {
-    console.log(`Saving page ${subPage} of ${doc.Title}...`);
+  for (const rawSubPage of pageList) {
+    // Ford now returns page list entries as objects like
+    // { cell: "003", page: "001", ... } instead of plain "001" strings
+    const subPage: string | BasicPagePageListItem =
+      typeof rawSubPage === "object" && rawSubPage && "page" in rawSubPage
+        ? String((rawSubPage as { page: string | number }).page)
+        : rawSubPage;
+
+    console.log(
+      `Saving page ${
+        typeof subPage === "string" ? subPage : subPage.Text
+      } of ${doc.Title}...`
+    );
 
     if (typeof subPage !== "string") {
       // page is a BasicPagePageListItem, download PDF
