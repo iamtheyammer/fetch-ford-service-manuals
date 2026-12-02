@@ -114,7 +114,14 @@ This script requires some data about your car that's not available in the PTS GU
 9. Copy the cookies from this request (triple-click to select all) and paste into the `cookieString.txt` file.
    - Do **not** include the name of the header (`cookieString.txt` should **not** include `Cookie:`, for example.)
    - NOTE: In Firefox, you MUST enable the *Raw* toggle at the top right of Response Headers, then copy it from there. If you don't, you'll get an invalid character error when trying to fetch wiring diagrams.
-10. Save `cookieString.txt`.
+10. Add the content cookies. Manuals are served from `fordservicecontent.com`, which needs two more cookies that aren't in the request above:
+    - Find the `wiring/TableofContent` request from step 3 (on `www.fordservicecontent.com`) and open its request headers.
+    - Copy `CONTENT_AUTH=...` and `CONTENT_PERMISSIONS=...` from its "Cookie:" entry.
+    - Add them to the end of `cookieString.txt`, separated by `; `.
+    - Without these you'll get a `403` error as soon as the manual starts downloading.
+11. Save `cookieString.txt`.
+
+`yarn setup-car` does all of this for you, including the content cookies. See [docs/NEW_CAR_SETUP.md](docs/NEW_CAR_SETUP.md).
 
 ### Download the manual!
 
@@ -123,6 +130,8 @@ To download the manual as PDFs, run `yarn start -c templates/params.json -s temp
 Before manuals start to download, the bot will validate that your cookies are correctly set up by attempting to open the PTS site in the background. While you _can_ skip this check, there is a good chance that skipping it (with `--noCookieTest`) will result in an error later on.
 
 Make sure that the directory for the downloaded manual is empty-- it'll have lots of subfolders.
+
+Cookies expire after about a day, so start the download soon after collecting them.
 
 You can get more param information by running `yarn start --help`. Notably, `--saveHTML` will save `.html` files along with the `.pdf` files downloaded by default, and `--ignoreSaveErrors` will continue downloading manuals if an error is encountered, skipping the file with an error.
 
@@ -139,6 +148,8 @@ This bot downloads the **entire** workshop manual and **all** wiring diagrams fo
 ### **All vehicles:** Wiring diagrams
 
 Wiring diagrams will be in `outputpath/Wiring`. There's also a `toc.json` file with the table of contents for the wiring diagrams.
+
+Older vehicles (roughly pre-2005) usually have a "basic" wiring manual (`"bookType": "basic"` in `params.json`). For those, each section of the wiring manual is saved as a single PDF, and there are no separate connector views.
 
 #### Connector Views & Component Location Charts
 
@@ -177,15 +188,19 @@ If you're having trouble finding a document with a long name, search for it in `
 
 Vehicles from 2002 or older have a different, harder-to-fetch structure in the manual, so this tool just uses the alphabetical index. This means the output is a bit different; you'll simply get a flat structure with all pages in the manual in the output folder you specified.
 
-You can easily browse the manual by opening `outputpath/AA_Table_Of_Contents.html`-- all the links work except for the letters at the top.
+You can easily browse the manual by opening `outputpath/AAA_Table_Of_Contents.html`-- all the links work except for the letters at the top.
 
 There are also a few special files:
 
-- `AA_Table_Of_Contents.html` is a special, processed table of contents where all the links work! Open it in your browser to navigate the manual.
-- `AAA_alphabeticalIndex.json` is a JSON file with all the links in the alphabetical index. It's not as useful as the table of contents, but it's there if you need it. It's a result of the processing script.
-- `AAA_originalTableOfContents.html` is the original table of contents, so the links don't work. It's there if you need it. It's a result of the processing script.
+- `AAA_Table_Of_Contents.html` is a special, processed table of contents where all the links work! Open it in your browser to navigate the manual.
+- `AA_alphabeticalIndex.json` is a JSON file with all the links in the alphabetical index. It's not as useful as the table of contents, but it's there if you need it. It's a result of the processing script.
+- `AA_originalTableOfContents.html` is the original table of contents, so the links don't work. It's there if you need it. It's a result of the processing script.
 
-These files are prefixed with `AAA` so they appear at the top of the file list in most file browsers.
+These files are prefixed with `AAA`/`AA` so they appear at the top of the file list in most file browsers.
+
+Some different documents share a title (for example, several "Brakes, Rear Drum (SPECIFICATIONS)" pages). The second and later ones have their document ID added to the filename, like `Brakes, Rear Drum (SPECIFICATIONS) (SSJ62021).pdf`.
+
+If a download is interrupted, run the same command again: documents that were already saved are skipped.
 
 ## Common Issues
 
@@ -208,6 +223,12 @@ The script auto-checks your cookie file against a list of expected cookies. If i
 If you see this message and the script starts to download manuals, let it go-- it's just a warning. If you see the message and everything downloads just fine, please open a GitHub issue so I can fix it for others.
 
 If you're having issues, try [re-collecting your cookies](#how-do-i-re-collect-my-cookies).
+
+### `Request failed with status code 403`
+
+Usually your cookies have expired, or `cookieString.txt` is missing the `CONTENT_AUTH` and `CONTENT_PERMISSIONS` cookies (see step 10 of [getting wiring data](#all-vehicles-get-wiring-data)). Collect fresh cookies, or re-run `yarn setup-car` with fresh "Copy as cURL" exports, and try again.
+
+If the error mentions `Access Denied` and `AkamaiGHost`, Ford's bot protection blocked the request. Fresh cookies usually fix this too. If they don't, [reach out](#can-i-get-helpsupport): Ford may have changed something again.
 
 ### `ERR_HTTP2_PROTOCOL_ERROR`
 
@@ -237,12 +258,15 @@ All worked flawlessly!
 
 ### How do I re-collect my cookies?
 
-To re-collect cookies, follow the instructions in [this](#all-vehicles-get-wiring-data) set of instructions, making sure you:
+The easiest way is to save fresh "Copy as cURL" exports and run `yarn setup-car` again (see [docs/NEW_CAR_SETUP.md](docs/NEW_CAR_SETUP.md)).
+
+To do it by hand, follow the instructions in [this](#all-vehicles-get-wiring-data) set of instructions, making sure you:
 
 - Remove the `Cookie: ` part of the header, if you copied it
 - If using Firefox, enabled the `Raw` toggle at the top right of `Request Headers`
   - For best results, use Chrome
 - Added a `; ` between the first paste and second paste
+- Included the `CONTENT_AUTH` and `CONTENT_PERMISSIONS` cookies
 
 If you're still having trouble, [reach out](#can-i-get-helpsupport).
 
