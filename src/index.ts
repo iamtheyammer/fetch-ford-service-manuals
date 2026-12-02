@@ -15,6 +15,9 @@ import processCLIArgs, { CLIArgs } from "./processCLIArgs";
 import fetchPre2003AlphabeticalIndex from "./pre-2003/fetchAlphabeticalIndex";
 import saveEntirePre2003AlphabeticalIndex from "./pre-2003/saveEntireAlphabeticalIndex";
 import client from "./client";
+
+// Sites whose requests are made with the HTTP client instead of the browser
+const FORD_HOSTS = /(^|\.)(dealerconnection\.com|fordservicecontent\.com)$/i;
 import {
   USER_AGENT,
   SEC_CH_UA,
@@ -82,14 +85,66 @@ async function run({
       },
     });
 
-    // Mask the sec-ch-ua header on all non-file routes.
+    // Ford's Akamai bot protection blocks requests made by the Playwright
+    // browser itself (403 "Access Denied"), but allows the same requests made
+    // with our HTTP client. So fetch everything from Ford's sites with the
+    // client, and use the browser only to render pages.
     await context.route(
-      (url) => url.protocol !== "file:",
+      (url) => FORD_HOSTS.test(url.hostname),
+      async (route) => {
+        const req = route.request();
+        const reqHeaders = req.headers();
+        try {
+          const res = await client.request({
+            url: req.url(),
+            method: req.method(),
+            data: req.postDataBuffer() ?? undefined,
+            headers: {
+              Accept: reqHeaders["accept"] || "*/*",
+              ...(reqHeaders["content-type"]
+                ? { "Content-Type": reqHeaders["content-type"] }
+                : {}),
+            },
+            responseType: "arraybuffer",
+            // let the browser follow redirects itself, so page.url() stays
+            // accurate (the login check depends on it)
+            maxRedirects: 0,
+            validateStatus: () => true,
+          });
+
+          const headers: Record<string, string> = {};
+          for (const [k, v] of Object.entries(res.headers)) {
+            // axios already decompressed the body
+            if (
+              v == null ||
+              ["content-encoding", "content-length", "transfer-encoding"].includes(
+                k.toLowerCase(),
+              )
+            ) {
+              continue;
+            }
+            headers[k] = Array.isArray(v) ? v.join("\n") : String(v);
+          }
+
+          await route.fulfill({
+            status: res.status,
+            headers,
+            body: Buffer.from(res.data),
+          });
+        } catch (e) {
+          await route.abort();
+        }
+      },
+    );
+
+    // Mask the sec-ch-ua header on all other non-file routes.
+    await context.route(
+      (url) => url.protocol !== "file:" && !FORD_HOSTS.test(url.hostname),
       async (route) => {
         const headers = await route.request().allHeaders();
         headers["sec-ch-ua"] = SEC_CH_UA;
         await route.continue({ headers });
-      }
+      },
     );
 
     // Add cookies
@@ -106,16 +161,16 @@ async function run({
     const cookieTestingPage = await context.newPage();
     await cookieTestingPage.goto(
       "https://www.fordtechservice.dealerconnection.com",
-      { waitUntil: "load" }
+      { waitUntil: "load" },
     );
     if (cookieTestingPage.url().includes("subscriptionExpired")) {
       console.error(
         "Looks like your PTS subscription has expired. " +
           "Re-subscribe to download manuals. If you just want to download a workshop manual, " +
-          "you may be able to do so without re-subscribing: run the script with --noCookieTest."
+          "you may be able to do so without re-subscribing: run the script with --noCookieTest.",
       );
       const expiryDate = await cookieTestingPage.evaluate(
-        'document.querySelector("#pts-page > ul > li > b")?.innerText?.trim()'
+        'document.querySelector("#pts-page > ul > li > b")?.innerText?.trim()',
       );
       if (expiryDate) {
         console.error(expiryDate);
@@ -141,7 +196,7 @@ async function run({
       await modernWorkshop(config, outputPath, browserPage, restArgs);
     } else {
       console.log(
-        "Downloading pre-2003 workshop manual, please see README for details..."
+        "Downloading pre-2003 workshop manual, please see README for details...",
       );
 
       if (
@@ -149,7 +204,7 @@ async function run({
         "https://www.fordservicecontent.com/pubs/content/....."
       ) {
         console.error(
-          "Please set the URL for the pre-2003 alphabetical index in the config file."
+          "Please set the URL for the pre-2003 alphabetical index in the config file.",
         );
         process.exit(1);
       }
@@ -160,9 +215,9 @@ async function run({
       await pre2003Workshop(
         config,
         outputPath,
-        rawCookieString,
+        processedCookieString,
         browserPage,
-        restArgs
+        restArgs,
       );
     }
 
@@ -194,7 +249,7 @@ async function run({
       config.workshop,
       wiringParams,
       wiringToC,
-      wiringPage
+      wiringPage,
     );
   } else {
     console.log("Skipping wiring manual download.");
@@ -209,7 +264,7 @@ async function modernWorkshop(
   config: Config,
   outputPath: string,
   browserPage: Page,
-  restArgs: any
+  restArgs: any,
 ) {
   console.log("Downloading and processing table of contents...");
   const tocFetchParams: FetchTreeAndCoverParams = {
@@ -217,11 +272,14 @@ async function modernWorkshop(
     CategoryDescription: "GSIXML",
     category: "33",
   };
-  const { tableOfContents, pageHTML } = await fetchTreeAndCover(tocFetchParams);
+  const { tableOfContents, pageHTML } = await fetchTreeAndCover(
+    tocFetchParams,
+    config.wiring.environment,
+  );
 
   await writeFile(
     join(outputPath, "toc.json"),
-    JSON.stringify(tableOfContents, null, 2)
+    JSON.stringify(tableOfContents, null, 2),
   );
   const coverPath = join(outputPath, "cover");
   await writeFile(coverPath + ".html", pageHTML);
@@ -232,7 +290,8 @@ async function modernWorkshop(
     tableOfContents,
     config.workshop,
     browserPage,
-    restArgs
+    restArgs,
+    config.wiring.environment,
   );
 }
 
@@ -241,13 +300,13 @@ async function pre2003Workshop(
   outputPath: string,
   rawCookieString: string,
   browserPage: Page,
-  restArgs: any
+  restArgs: any,
 ) {
   console.log("Downloading and processing alphabetical index...");
   const { documentList, pageHTML, modifiedHTML } =
     await fetchPre2003AlphabeticalIndex(
       config.pre_2003.alphabeticalIndexURL,
-      rawCookieString
+      rawCookieString,
     );
 
   // usable ToC
@@ -255,12 +314,12 @@ async function pre2003Workshop(
   // original ToC
   await writeFile(
     join(outputPath, "AA_originalTableOfContents.html"),
-    pageHTML
+    pageHTML,
   );
   // JSON ToC
   await writeFile(
     join(outputPath, "AA_alphabeticalIndex.json"),
-    JSON.stringify(documentList, null, 2)
+    JSON.stringify(documentList, null, 2),
   );
 
   console.log("Saving manual files...");
@@ -268,7 +327,7 @@ async function pre2003Workshop(
     outputPath,
     documentList,
     browserPage,
-    restArgs
+    restArgs,
   );
 }
 

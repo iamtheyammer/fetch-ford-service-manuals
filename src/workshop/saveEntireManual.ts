@@ -13,7 +13,8 @@ export default async function saveEntireManual(
   toc: any,
   fetchPageParams: FetchManualPageParams,
   browserPage: Page,
-  options: SaveOptions
+  options: SaveOptions,
+  environment: string,
 ) {
   const exploded = Object.entries(toc);
 
@@ -33,7 +34,7 @@ export default async function saveEntireManual(
 
           const filePath = join(
             path,
-            `/${docID.slice(docID.lastIndexOf("/"))}`
+            `/${docID.slice(docID.lastIndexOf("/"))}`,
           );
           await saveStream(pdfReq.data, filePath);
         } catch (e) {
@@ -48,7 +49,7 @@ export default async function saveEntireManual(
       console.log(
         `Downloading manual page ${name} as ${
           options.saveHTML ? "HTML, " : ""
-        }PDF (docID: ${docID})`
+        }PDF (docID: ${docID})`,
       );
       let filename = sanitizeName(name);
       // 255 is the max filename length on most filesystems, but 200 should be enough regardless
@@ -65,10 +66,13 @@ export default async function saveEntireManual(
       }
 
       try {
-        const pageHTML = await fetchManualPage({
-          ...fetchPageParams,
-          searchNumber: docID,
-        });
+        const pageHTML = await fetchManualPage(
+          {
+            ...fetchPageParams,
+            searchNumber: docID,
+          },
+          environment,
+        );
 
         if (options.saveHTML) {
           const htmlPath = resolve(join(path, `/${filename}.html`));
@@ -79,7 +83,7 @@ export default async function saveEntireManual(
         // removes this little color-coded thing that doesn't load properly
         // in Playwright, just says "Workshop Manual Graphics Training"...
         await browserPage.evaluate(
-          'document.querySelectorAll("body > div > table > tbody > tr > td:nth-child(2)").forEach(e => e.remove())'
+          'document.querySelectorAll("body > div > table > tbody > tr > td:nth-child(2)").forEach(e => e.remove())',
         );
         await browserPage.pdf({
           path: join(path, `/${filename}.pdf`),
@@ -88,11 +92,11 @@ export default async function saveEntireManual(
         if (options.ignoreSaveErrors) {
           console.error(
             `Continuing to download after error with ${name} (docID ${docID}):`,
-            e
+            e,
           );
         } else {
           console.error(
-            `Encountered an error downloading ${name} (docID ${docID})`
+            `Encountered an error downloading ${name} (docID ${docID})`,
           );
           throw e;
         }
@@ -106,7 +110,7 @@ export default async function saveEntireManual(
       } catch (e) {
         if ((e as any).code === "EEXIST") {
           console.log(
-            `Not creating folder ${newPath} because it already exists.`
+            `Not creating folder ${newPath} because it already exists.`,
           );
         }
       }
@@ -116,7 +120,8 @@ export default async function saveEntireManual(
         docID,
         fetchPageParams,
         browserPage,
-        options
+        options,
+        environment,
       );
     }
   }

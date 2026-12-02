@@ -71,7 +71,8 @@ export default function processCLIArgs(): CLIArgs {
     {
       header: "Ford Workshop Manual Downloader",
       content:
-        "Download the full Ford workshop manual for your car. Must have a valid PTS subscription.",
+        "Download the full Ford workshop manual for your car. Must have a valid PTS subscription.\n\n" +
+        "Setting up a car? Run {bold yarn setup-car} to create the config and cookie files (see docs/NEW_CAR_SETUP.md).",
     },
     {
       header: "Options",

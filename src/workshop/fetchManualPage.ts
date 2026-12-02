@@ -22,11 +22,12 @@ export interface FetchManualPageParams {
 }
 
 export default async function fetchManualPage(
-  params: FetchManualPageParams
+  params: FetchManualPageParams,
+  environment: string,
 ): Promise<string> {
   const req = await client({
     method: "POST",
-    url: "https://www.fordservicecontent.com/Ford_Content/PublicationRuntimeRefreshPTS//publication/Proc?environment=prod_1_3_362022",
+    url: `https://www.fordservicecontent.com/Ford_Content/PublicationRuntimeRefreshPTS//publication/Proc?environment=${environment}`,
     headers: {
       "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
     },

@@ -9,11 +9,12 @@ export interface FetchTreeAndCoverParams extends FetchManualPageParams {
 }
 
 export default async function fetchTreeAndCover(
-  params: FetchTreeAndCoverParams
+  params: FetchTreeAndCoverParams,
+  environment: string,
 ): Promise<{ tableOfContents: any; pageHTML: string }> {
   const req = await client({
     method: "POST",
-    url: `https://www.fordservicecontent.com/Ford_Content/PublicationRuntimeRefreshPTS//publication/prod_1_3_362022/TreeAndCover/workshop/${params.category}/~WS8B/${params.vehicleId}`,
+    url: `https://www.fordservicecontent.com/Ford_Content/PublicationRuntimeRefreshPTS//publication/${environment}/TreeAndCover/workshop/${params.category}/~W${params.book}/${params.vehicleId}`,
     params: {
       bookTitle: params.bookTitle,
       WiringBookTitle: params.WiringBookTitle,
@@ -46,7 +47,7 @@ function ignoreital(el: Element): HTMLCollection {
 
 function parseul(
   objectpath: { [branchName: string]: object | string } = {},
-  ul: Element
+  ul: Element,
 ): object {
   // all list items' children
   // each item has a span and either a <ul> or an <a>
@@ -81,7 +82,7 @@ function parseul(
     // continue recursion
     objectpath[span.textContent || "null-span-textcontent"] = parseul(
       {},
-      childUl
+      childUl,
     );
   });
 
@@ -105,7 +106,7 @@ function processTableOfContents(toc: string): {
     "afterend",
     "<h1><strong>Links below do not work.</strong></h1><p>This table of contents is for reference only. " +
       "Manual downloaded using <a href='https://github.com/iamtheyammer/fetch-ford-service-manuals'>iamtheyammer's Ford manual downloader.</a> " +
-      "Refer to the README for more information.</p>"
+      "Refer to the README for more information.</p>",
   );
   imageElement?.remove();
 
